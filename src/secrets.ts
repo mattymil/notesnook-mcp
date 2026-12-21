@@ -1,4 +1,5 @@
-// Secrets live in the macOS Keychain (via @napi-rs/keyring), never on disk.
+// Secrets live in the system keyring (via @napi-rs/keyring), never in plain files:
+// the macOS Keychain, or the Secret Service (KWallet, GNOME Keyring) on Linux.
 import { Entry } from "@napi-rs/keyring";
 import { randomBytes } from "node:crypto";
 
@@ -7,7 +8,9 @@ const SERVICE = process.env.NOTESNOOK_MCP_KEYCHAIN_SERVICE || "notesnook-mcp";
 export type SecretName = "db-key" | "user-encryption-key" | "session-token";
 
 function entry(name: SecretName) {
-  return new Entry(SERVICE, name);
+  // Without this, Linux silently falls back to the kernel keyring when no Secret
+  // Service is running, and those keys are lost on reboot. Ignored on other platforms.
+  return new Entry(SERVICE, name, { linux: { store: "secret-service" } });
 }
 
 export function getSecret(name: SecretName): string | undefined {

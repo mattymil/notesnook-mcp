@@ -1,6 +1,6 @@
 // IStorage implementation for Node, modelled on packages/core/__mocks__/node-storage.mock.ts
 // and apps/web/src/interfaces/storage.ts. The derived master key ("userEncryptionKey")
-// is kept in the macOS Keychain; other (non-secret) keys go to a 0600 JSON file.
+// is kept in the system keyring; other (non-secret) keys go to a 0600 JSON file.
 import {
   Cipher,
   NNCrypto,

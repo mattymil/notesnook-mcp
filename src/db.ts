@@ -34,9 +34,9 @@ export async function openDatabase(opts: { createKey?: boolean } = {}) {
   ensureAppDir();
   const dbKey = getOrCreateDbKey(!!opts.createKey);
   if (!dbKey)
-    throw new Error("Database key missing from Keychain. Run `notesnook-mcp login`.");
+    throw new Error("Database key missing from the system keyring. Run `notesnook-mcp login`.");
   if (!/^[0-9a-f]{64}$/.test(dbKey))
-    throw new Error("Invalid database key in Keychain. Run `notesnook-mcp logout` and log in again.");
+    throw new Error("Invalid database key in the system keyring. Run `notesnook-mcp logout` and log in again.");
 
   const sqlite = new BetterSQLite3(DB_PATH).unsafeMode(true);
   sqlite.pragma(`key = '${dbKey}'`);

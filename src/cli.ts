@@ -187,7 +187,7 @@ async function main() {
       deleteSecret("user-encryption-key");
       deleteSecret("db-key");
       rmSync(APP_DIR, { recursive: true, force: true });
-      log("Logout completed; local database, config and Keychain entries removed.");
+      log("Logout completed; local database, config and keyring entries removed.");
       break;
     }
     case "serve":
@@ -200,7 +200,7 @@ async function main() {
   sync [--push]                             Pull changes; push requires NOTESNOOK_MCP_ALLOW_WRITE=1
   status                                    Show account and local counts
   list [N]                                  List the N most recently edited notes
-  logout                                    Revoke session, wipe local DB + Keychain items
+  logout                                    Revoke session, wipe local DB + keyring items
   serve                                     Run the MCP server on stdio`);
       process.exitCode = cmd ? 1 : 0;
   }

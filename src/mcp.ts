@@ -81,7 +81,7 @@ export async function serve() {
     "search_notes",
     {
       description:
-        "Full-text search the user's Notesnook notes (title and content). Returns note ids, titles, a short headline and dates.",
+        "Full-text search the user's Notesnook notes (title and content). Returns note ids, titles, a short headline and dates, most recently edited first.",
       inputSchema: {
         query: z.string().min(1).describe("Search query"),
         limit: z.number().int().min(1).max(100).optional().describe("Max results (default 20)")
@@ -90,7 +90,11 @@ export async function serve() {
     },
     async ({ query, limit }) => {
       await syncer.ensureFresh();
-      const notes = await db.lookup.notes(query).items(limit ?? 20);
+      // Core accepts a limit here but ignores it for notes, and returns matches unranked.
+      const matches = await db.lookup
+        .notes(query)
+        .items(undefined, { sortBy: "dateEdited", sortDirection: "desc" });
+      const notes = matches.slice(0, limit ?? 20);
       return text(
         notes.map((n) => ({
           id: n.id,
@@ -417,23 +421,28 @@ export async function serve() {
   }
 
   const transport = new StdioServerTransport();
-  let closing: Promise<void> | undefined;
-  const closeResources = () => (closing ??= opened.close());
-  transport.onclose = () => {
-    void closeResources().catch((e) => console.error(`notesnook-mcp: close failed: ${(e as Error).message}`));
+  let stopping = false;
+  // Exit explicitly: network keep-alives otherwise hold the process (and the profile
+  // lock) open long enough for clients to SIGKILL it, which leaves a stale lock behind.
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    setTimeout(() => process.exit(1), 1500).unref();
+    opened.close().then(
+      () => process.exit(0),
+      (e) => {
+        console.error(`notesnook-mcp: shutdown failed: ${(e as Error).message}`);
+        process.exit(1);
+      }
+    );
   };
-  process.once("SIGINT", () => {
-    void server.close().finally(() => closeResources()).catch((e) => {
-      console.error(`notesnook-mcp: shutdown failed: ${(e as Error).message}`);
-      process.exitCode = 1;
-    });
-  });
-  process.once("SIGTERM", () => {
-    void server.close().finally(() => closeResources()).catch((e) => {
-      console.error(`notesnook-mcp: shutdown failed: ${(e as Error).message}`);
-      process.exitCode = 1;
-    });
-  });
+  transport.onclose = shutdown;
+  // The SDK's stdio transport does not notice the client closing stdin.
+  process.stdin.once("end", shutdown);
+  process.stdin.once("close", shutdown);
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+  process.once("SIGHUP", shutdown);
   await server.connect(transport);
   console.error(`notesnook-mcp: serving ${user.email} (${ALLOW_WRITE ? "read-write" : "read-only"})`);
 }
